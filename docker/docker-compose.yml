@@ -1,0 +1,47 @@
+services:
+  frontend:
+    build: ../../cat-ai_frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /tmp/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    build: ../../cat-ai_backend
+    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --timeout 600
+    env_file:
+      - ./.env
+    volumes:
+      - ../../cat-ai_backend:/app
+      - ../.env:/app/.env
+      - static_volume:/app/static
+    ports:
+      - "8000:8000"
+    environment:
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
+      - DEBUG=False
+      - DATABASE_URL=postgresql://cat_ai:password@db:5432/cat_ai
+      - ALLOWED_HOSTS=myservices.eastus.cloudapp.azure.com,localhost
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=cat_ai
+      - POSTGRES_USER=cat_ai
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  static_volume:
